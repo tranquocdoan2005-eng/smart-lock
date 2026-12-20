@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Nhat Lock - Dieu khien</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">Nhat Lock</div>
+      <nav>
+        <a href="#" class="nav-item active" data-page="control">Dieu khien</a>
+        <a href="#" class="nav-item" data-page="history">Lich su</a>
+        <a href="#" class="nav-item" data-page="settings">Cai dat</a>
+        <a href="#" class="nav-item nav-admin" data-page="users" style="display:none;">Quan ly nguoi dung</a>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="mode-label" id="modeLabel">Che do: <span id="modeValue">...</span></div>
+        <div class="conn-status" id="connStatus">Dang tai...</div>
+        <button id="btnLogout" class="btn-logout">Dang xuat</button>
+      </div>
+    </aside>
+
+    <main class="content">
+      <header class="topbar">
+        <h1>Dieu khien cua</h1>
+        <div class="user-info">
+          <span id="userDisplay">Chua dang nhap</span>
+          <span class="badge" id="connBadge">...</span>
+        </div>
+      </header>
+
+      <!-- Login card (shown when not authenticated) -->
+      <section id="cardLogin" class="card">
+        <h2>Dang nhap</h2>
+        <form id="formLogin">
+          <div class="field">
+            <label>Tai khoan</label>
+            <input type="text" id="inputUser" required />
+          </div>
+          <div class="field">
+            <label>Mat khau</label>
+            <input type="password" id="inputPass" required />
+          </div>
+          <div class="field">
+            <label>Client</label>
+            <select id="inputClient">
+              <option value="WEB">WEB</option>
+            </select>
+          </div>
+          <button type="submit" class="btn-primary">Dang nhap</button>
+          <div id="msgLogin" class="msg error"></div>
+        </form>
+      </section>
+
+      <!-- Control card -->
+      <section id="cardControl" class="card hidden">
+        <h2>Dieu khien</h2>
+        <div class="status-grid">
+          <div class="status-item">
+            <span class="label">Canh bao</span>
+            <span class="value" id="valAlarm">Khong</span>
+          </div>
+          <div class="status-item">
+            <span class="label">Canh cua</span>
+            <span class="value" id="valDoor">...</span>
+          </div>
+          <div class="status-item">
+            <span class="label">Chot</span>
+            <span class="value" id="valBolt">...</span>
+          </div>
+          <div class="status-item">
+            <span class="label">Ket noi</span>
+            <span class="value" id="valConn">...</span>
+          </div>
+        </div>
+
+        <div class="pin-area">
+          <label for="inputPin">Ma PIN</label>
+          <input type="password" id="inputPin" maxlength="8" placeholder="4-8 chu so" />
+          <div class="pin-actions">
+            <button id="btnUnlock" class="btn-primary">Mo khoa</button>
+            <button id="btnLock" class="btn-danger">Khoa cua</button>
+          </div>
+          <div id="msgPin" class="msg"></div>
+        </div>
+
+        <div class="result-area" id="resultArea" style="display:none;">
+          <div class="result-box" id="resultBox"></div>
+        </div>
+      </section>
+
+      <!-- History card -->
+      <section id="cardHistory" class="card hidden">
+        <h2>Lich su su kien</h2>
+        <div id="historyList">Dang tai...</div>
+      </section>
+
+      <!-- Settings card -->
+      <section id="cardSettings" class="card hidden">
+        <h2>Cai dat</h2>
+        <p>Che do hien tai: <span id="settingsMode"></span></p>
+        <p>Backend: <span id="settingsBackend"></span></p>
+      </section>
+
+      <!-- Users card (admin only) -->
+      <section id="cardUsers" class="card hidden">
+        <h2>Quan ly nguoi dung</h2>
+        <div id="usersList">Dang tai...</div>
+      </section>
+    </main>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>

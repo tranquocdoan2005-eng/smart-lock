@@ -1,0 +1,19 @@
+{
+  "brand": "Nhat Lock",
+  "font": "Noto Sans",
+  "colors": {
+    "background": "#F4F7FB",
+    "surface": "#FFFFFF",
+    "text": "#0F172A",
+    "muted": "#64748B",
+    "primary": "#2563EB",
+    "success": "#16A34A",
+    "warning": "#D97706",
+    "danger": "#DC2626",
+    "border": "#E2E8F0"
+  },
+  "radius": 12,
+  "spacing": [4, 8, 12, 16, 24, 32],
+  "fontSize": {"body": 14, "title": 24, "metric": 28},
+  "controlHeight": 48
+}

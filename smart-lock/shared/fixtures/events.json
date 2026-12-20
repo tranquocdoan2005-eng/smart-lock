@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "id": "e1",
+      "device_id": "door-01",
+      "timestamp": "2026-12-15T08:30:00Z",
+      "event": "SYSTEM_START",
+      "source": "SYSTEM",
+      "actor_id": null,
+      "request_id": null
+    }
+  ],
+  "next_cursor": null
+}

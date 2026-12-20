@@ -1,0 +1,13 @@
+{
+  "device_id": "door-01",
+  "mode": "mock",
+  "connection": "online",
+  "door": "closed",
+  "bolt_commanded": "locked",
+  "lockout_remaining_s": 0,
+  "failed_attempts": 0,
+  "distance_outside_cm": 100,
+  "distance_inside_cm": null,
+  "alarm": "none",
+  "updated_at": "2026-12-15T08:30:00Z"
+}

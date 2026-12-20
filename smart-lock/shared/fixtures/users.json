@@ -1,0 +1,7 @@
+{
+  "items": [
+    {"id": "u1", "username": "admin", "role": "admin"},
+    {"id": "u2", "username": "operator", "role": "operator"}
+  ],
+  "next_cursor": null
+}

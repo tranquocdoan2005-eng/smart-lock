@@ -1,0 +1,16 @@
+.env
+*.db
+*.sqlite
+*.sqlite3
+__pycache__/
+*.pyc
+.venv/
+build/
+*.exe
+*.apk
+*.log
+.idea/
+.vscode/
+*.DS_Store
+# Khong commit mat khau, token, PIN thong, thong tin ca nhan
+secrets/
