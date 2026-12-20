@@ -1,43 +1,32 @@
 import 'package:flutter/material.dart';
+import '../models/app_state.dart';
+import '../widgets/ui.dart';
+import 'server_config.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
-
-  @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  final AppState app;
+  const LoginScreen({super.key,required this.app});
+  @override State<LoginScreen> createState()=>_LoginScreenState();
 }
-
-class _LoginScreenState extends State<LoginScreen> {
-  final userCtrl = TextEditingController();
-  final passCtrl = TextEditingController();
-  String msg = '';
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Text('Nhat Lock', style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 32),
-            TextField(controller: userCtrl, decoration: const InputDecoration(labelText: 'Tai khoan')),
-            const SizedBox(height: 12),
-            TextField(controller: passCtrl, decoration: const InputDecoration(labelText: 'Mat khau'), obscureText: true),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton(onPressed: () {}, child: const Text('Dang nhap')),
-            ),
-            if (msg.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(msg, style: const TextStyle(color: Colors.red)),
-            ],
-          ],
-        ),
-      ),
-    );
+class _LoginScreenState extends State<LoginScreen>{
+  final user=TextEditingController(),pass=TextEditingController();
+  bool hidden=true;String error='';
+  @override void dispose(){user.dispose();pass.dispose();super.dispose();}
+  void login(){
+    if(widget.app.loggingIn)return;
+    if(user.text.trim().isEmpty||pass.text.isEmpty){setState(()=>error='Nhập tài khoản và mật khẩu.');return;}
+    setState(()=>error='');
+    final pw=pass.text;pass.clear();widget.app.login(user.text.trim(),pw);
   }
+  @override Widget build(BuildContext context)=>Scaffold(body:page([
+    gap(24),brand(large:true),gap(24),title('Đăng nhập'),sub('Kết nối máy chủ của nhóm để điều khiển khóa.'),gap(),
+    panel(stack([
+      TextField(controller:user,enabled:!widget.app.loggingIn,decoration:const InputDecoration(labelText:'Tài khoản',prefixIcon:Icon(Icons.person_outline)),textInputAction:TextInputAction.next),
+      gap(12),TextField(controller:pass,enabled:!widget.app.loggingIn,obscureText:hidden,enableSuggestions:false,autocorrect:false,onSubmitted:(_)=>login(),
+        decoration:InputDecoration(labelText:'Mật khẩu',prefixIcon:const Icon(Icons.lock_outline),suffixIcon:IconButton(tooltip:'Ẩn/hiện mật khẩu',onPressed:()=>setState(()=>hidden=!hidden),icon:Icon(hidden?Icons.visibility_outlined:Icons.visibility_off_outlined)))),
+      gap(),FilledButton(onPressed:widget.app.loggingIn?null:login,child:widget.app.loggingIn?const SizedBox(height:20,width:20,child:CircularProgressIndicator(strokeWidth:2)):const Text('Đăng nhập')),
+      if(error.isNotEmpty||widget.app.sessionNotice.isNotEmpty)...[gap(12),Text(error.isNotEmpty?error:widget.app.sessionNotice,style:const TextStyle(color:danger))],
+    ])),gap(12),OutlinedButton.icon(onPressed:widget.app.loggingIn?null:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ServerConfigScreen(app:widget.app))),icon:const Icon(Icons.dns_outlined),label:const Text('Cấu hình máy chủ')),
+    gap(8),sub(widget.app.server),sub('Dùng tài khoản Backend do nhóm tạo. HTTP LAN chỉ dùng trên mạng thử nghiệm tin cậy.'),
+  ]));
 }
