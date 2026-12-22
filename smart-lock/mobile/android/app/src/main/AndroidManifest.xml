@@ -2,7 +2,7 @@
     package="com.example.smart_lock_mobile">
   <uses-permission android:name="android.permission.INTERNET"/>
   <application
-      android:label="smart_lock_mobile"
+      android:label="SmartLock"
       android:name="${applicationName}"
       android:icon="@mipmap/ic_launcher">
     <activity
