@@ -1,0 +1,9 @@
+2026/12/23-02:52:58.023 1cc4 Recovering log #8
+2026/12/23-02:52:58.024 1cc4 Level-0 table #10: started
+2026/12/23-02:52:58.024 1cc4 Level-0 table #10: 0 bytes OK
+2026/12/23-02:52:59.635 1cc4 Delete type=0 #3
+2026/12/23-02:52:59.635 1cc4 Delete type=0 #6
+2026/12/23-02:52:59.635 1cc4 Delete type=0 #8
+2026/12/23-02:52:59.635 1cc4 Delete type=3 #2
+2026/12/23-02:52:59.636 1cc4 Delete type=3 #4
+2026/12/23-02:52:59.636 1cc4 Delete type=3 #7

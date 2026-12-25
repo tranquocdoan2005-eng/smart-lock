@@ -1,203 +1,762 @@
+/* SmartLock Web Admin — Application controller */
+(() => {
+  const api = window.SmartLockAPI;
 
-/* Nhat Lock Web UI - Client side (part 1: init, login, logout) */
-const API_BASE = "/api/v1";
-let token = null;
-let currentUser = null;
-let statusInterval = null;
+  const PAGE_META = {
+    dashboard: { title: "Tổng quan", sub: "Theo dõi trạng thái khóa thông minh theo thời gian thực" },
+    control: { title: "Điều khiển cửa", sub: "Mở khóa bằng mã PIN, khóa cửa và xem cảm biến" },
+    history: { title: "Lịch sử sự kiện", sub: "Tra cứu, lọc và xuất nhật ký hoạt động" },
+    pin: { title: "Đổi mã PIN", sub: "Cập nhật mã PIN mở khóa trên thiết bị" },
+    users: { title: "Quản lý người dùng", sub: "Thêm, phân quyền, đặt lại mật khẩu và xóa tài khoản" },
+    serial: { title: "Thiết bị & Serial", sub: "Quản lý kết nối cổng COM Arduino và trạng thái thiết bị" },
+    commands: { title: "Nhật ký lệnh", sub: "Theo dõi kết quả thực thi các lệnh điều khiển" },
+    settings: { title: "Cài đặt hệ thống", sub: "Thông tin backend và cấu hình hiển thị" },
+  };
 
-const els = {
-  cardLogin: document.getElementById("cardLogin"),
-  cardControl: document.getElementById("cardControl"),
-  cardHistory: document.getElementById("cardHistory"),
-  cardSettings: document.getElementById("cardSettings"),
-  cardUsers: document.getElementById("cardUsers"),
-  formLogin: document.getElementById("formLogin"),
-  inputUser: document.getElementById("inputUser"),
-  inputPass: document.getElementById("inputPass"),
-  inputClient: document.getElementById("inputClient"),
-  msgLogin: document.getElementById("msgLogin"),
-  btnLogout: document.getElementById("btnLogout"),
-  userDisplay: document.getElementById("userDisplay"),
-  modeValue: document.getElementById("modeValue"),
-  connStatus: document.getElementById("connStatus"),
-  connBadge: document.getElementById("connBadge"),
-  inputPin: document.getElementById("inputPin"),
-  btnUnlock: document.getElementById("btnUnlock"),
-  btnLock: document.getElementById("btnLock"),
-  msgPin: document.getElementById("msgPin"),
-  resultArea: document.getElementById("resultArea"),
-  resultBox: document.getElementById("resultBox"),
-  valAlarm: document.getElementById("valAlarm"),
-  valDoor: document.getElementById("valDoor"),
-  valBolt: document.getElementById("valBolt"),
-  valConn: document.getElementById("valConn"),
-  historyList: document.getElementById("historyList"),
-  usersList: document.getElementById("usersList"),
-  settingsMode: document.getElementById("settingsMode"),
-  settingsBackend: document.getElementById("settingsBackend"),
-  navItems: document.querySelectorAll(".nav-item"),
-  navAdmin: document.querySelector(".nav-admin"),
-};
+  let currentUser = null;
+  let currentPage = "dashboard";
+  let pollTimer = null;
+  let pollMs = Number(localStorage.getItem("smartlock_poll_ms") || 2000);
+  let lastStatus = null;
+  let eventsCursor = null;
+  let confirmCallback = null;
 
-function showPage(page) {
-  [els.cardLogin, els.cardControl, els.cardHistory, els.cardSettings, els.cardUsers].forEach(c => c.classList.add("hidden"));
-  els.navItems.forEach(n => n.classList.remove("active"));
-  const active = document.querySelector(`[data-page="${page}"]`);
-  if (active) active.classList.add("active");
-  if (page === "control") { els.cardControl.classList.remove("hidden"); startStatusPolling(); }
-  else { stopStatusPolling(); }
-  if (page === "history") { els.cardHistory.classList.remove("hidden"); loadHistory(); }
-  if (page === "settings") { els.cardSettings.classList.remove("hidden"); renderSettings(); }
-  if (page === "users") { els.cardUsers.classList.remove("hidden"); loadUsers(); }
-  if (page === "login") els.cardLogin.classList.remove("hidden");
-}
+  const $ = (id) => document.getElementById(id);
 
-function startStatusPolling() {
-  stopStatusPolling();
-  fetchStatus();
-  statusInterval = setInterval(fetchStatus, 2000);
-}
-function stopStatusPolling() { if (statusInterval) clearInterval(statusInterval); statusInterval = null; }
-
-async function fetchStatus() {
-  try {
-    const r = await fetch(`${API_BASE}/device/status`, { headers: authHeader() });
-    if (r.status === 401) { handleUnauthorized(); return; }
-    if (!r.ok) return;
-    const data = await r.json();
-    renderStatus(data);
-  } catch (e) { setConnUI("offline", "Mat ket noi backend"); }
-}
-
-function renderStatus(data) {
-  const doorLabel = data.door === "closed" ? "Dong" : data.door === "open" ? "Mo" : "Khong ro";
-  const boltLabel = data.bolt_commanded === "locked" ? "Da khoa" : data.bolt_commanded === "unlocked" ? "Da mo khoa" : "Khong ro";
-  const connLabel = data.connection === "online" ? "Online" : data.connection === "offline" ? "Ngat ket noi" : "Du lieu cu";
-  els.valDoor.textContent = doorLabel;
-  els.valBolt.textContent = boltLabel;
-  els.valConn.textContent = connLabel;
-  els.valAlarm.textContent = data.alarm === "none" ? "Khong" : data.alarm;
-  els.modeValue.textContent = data.mode === "hardware" ? "Thuc te" : "Gia lap";
-  document.getElementById("modeLabel").style.color = data.mode === "hardware" ? "var(--color-success)" : "var(--color-warning)";
-  const badge = els.connBadge;
-  badge.textContent = `${data.mode === "hardware" ? "THUC TE" : "GIA LAP"}  ${connLabel}`;
-  badge.style.background = data.connection === "online" ? "#DCFCE7" : "#FEE2E2";
-  badge.style.color = data.connection === "online" ? "var(--color-success)" : "var(--color-danger)";
-  setConnUI(data.connection, data.mode === "hardware" ? "Ket noi Arduino" : "Chay gia lap");
-  const offline = data.connection !== "online";
-  els.btnUnlock.disabled = offline;
-  els.btnLock.disabled = offline;
-  els.inputPin.disabled = offline;
-}
-function setConnUI(status, text) {
-  els.connStatus.textContent = text;
-  els.connStatus.style.color = status === "online" ? "var(--color-success)" : "var(--color-danger)";
-}
-function authHeader() { return token ? { "Authorization": `Bearer ${token}` } : {}; }
-async function handleLogin(e) {
-  e.preventDefault();
-  const body = { username: els.inputUser.value, password: els.inputPass.value, client: els.inputClient.value };
-  try {
-    const r = await fetch(`${API_BASE}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    if (r.status === 401) { els.msgLogin.textContent = "Sai tai khoan hoac mat khau."; return; }
-    if (!r.ok) { els.msgLogin.textContent = "Dang nhap that bai."; return; }
-    const data = await r.json();
-    token = data.access_token;
-    currentUser = data.user;
-    els.userDisplay.textContent = `${currentUser.username} (${currentUser.role})`;
-    if (currentUser.role === "admin") els.navAdmin.style.display = "block";
-    showPage("control");
-  } catch (e) { els.msgLogin.textContent = "Khong ket noi duoc backend."; }
-}
-function handleLogout() {
-  stopStatusPolling();
-  fetch(`${API_BASE}/auth/logout`, { method: "POST", headers: authHeader() }).catch(() => {});
-  token = null; currentUser = null;
-  els.inputUser.value = ""; els.inputPass.value = ""; els.msgLogin.textContent = "";
-  els.navAdmin.style.display = "none";
-  showPage("login");
-}
-async function handleUnlock() {
-  const pin = els.inputPin.value.trim();
-  if (!pin || !/^\d{4,8}$/.test(pin)) { els.msgPin.textContent = "PIN phai co 4-8 chu so."; return; }
-  const requestId = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString();
-  els.msgPin.textContent = "Dang gui lenh..."; els.resultArea.style.display = "none";
-  try {
-    const r = await fetch(`${API_BASE}/device/unlock`, { method: "POST", headers: { "Content-Type": "application/json", ...authHeader() }, body: JSON.stringify({ request_id: requestId, pin }) });
-    if (r.status === 401) { handleUnauthorized(); return; }
-    if (r.status === 409) { els.msgPin.textContent = "He thong dang xu ly lenh khac."; return; }
-    if (r.status === 503) { els.msgPin.textContent = "Mat ket noi thiet bi."; return; }
-    if (!r.ok) { els.msgPin.textContent = "Loi he thong."; return; }
-    pollCommandResult(requestId);
-  } catch (e) { els.msgPin.textContent = "Khong ket noi duoc backend."; }
-}
-async function handleLock() {
-  const requestId = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString();
-  els.msgPin.textContent = "Dang gui lenh khoa..."; els.resultArea.style.display = "none";
-  try {
-    const r = await fetch(`${API_BASE}/device/lock`, { method: "POST", headers: { "Content-Type": "application/json", ...authHeader() }, body: JSON.stringify({ request_id: requestId }) });
-    if (r.status === 401) { handleUnauthorized(); return; }
-    pollCommandResult(requestId);
-  } catch (e) { els.msgPin.textContent = "Khong ket noi duoc backend."; }
-}
-async function pollCommandResult(requestId) {
-  for (let i = 0; i < 10; i++) {
-    await new Promise(res => setTimeout(res, 500));
-    try {
-      const r = await fetch(`${API_BASE}/commands/${requestId}`, { headers: authHeader() });
-      if (!r.ok) continue;
-      const data = await r.json();
-      showResult(data);
-      if (data.status !== "pending") break;
-    } catch (e) { /* ignore */ }
+  function escapeHtml(val) {
+    return String(val ?? "").replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[c]));
   }
-}
-function showResult(data) {
 
-async function loadHistory() {
-  els.historyList.textContent = "Dang tai...";
-  try {
-    const r = await fetch(`${API_BASE}/events?limit=20`, { headers: authHeader() });
-    if (!r.ok) { els.historyList.textContent = "Khong tai duoc lich su."; return; }
-    const data = await r.json();
-    if (!data.items || data.items.length === 0) { els.historyList.innerHTML = "<em>Chua co su kien.</em>"; return; }
-    els.historyList.innerHTML = data.items.map(e => `
-      <div style="padding:8px 0; border-bottom:1px solid var(--color-border);">
-        <div style="font-weight:600">${e.event}</div>
-        <div style="font-size:12px;color:var(--color-muted)">${e.source} ${e.actor_id ? "(actor: "+e.actor_id+")" : ""} ${e.timestamp}</div>
-      </div>
-    `).join("");
-  } catch (e) { els.historyList.textContent = "Loi tai lich su."; }
-}
-async function renderSettings() {
-  try {
-    const r = await fetch(`${API_BASE}/device/status`, { headers: authHeader() });
-    if (r.ok) { const d = await r.json(); els.settingsMode.textContent = d.mode === "hardware" ? "Thuc te" : "Gia lap"; els.settingsBackend.textContent = window.location.origin; }
-  } catch (e) {}
-}
-async function loadUsers() {
-  els.usersList.textContent = "Dang tai...";
-  try {
-    const r = await fetch(`${API_BASE}/users`, { headers: authHeader() });
-    if (!r.ok) { els.usersList.textContent = "Khong tai duoc danh sach nguoi dung."; return; }
-    const data = await r.json();
-    if (!data.items || data.items.length === 0) { els.usersList.innerHTML = "<em>Chua co nguoi dung.</em>"; return; }
-    els.usersList.innerHTML = data.items.map(u => `<div style="padding:8px 0; border-bottom:1px solid var(--color-border);"><strong>${u.username}</strong> <span style="color:var(--color-muted)">(${u.role})</span></div>`).join("");
-  } catch (e) { els.usersList.textContent = "Loi tai nguoi dung."; }
-}
-function handleUnauthorized() { token = null; currentUser = null; stopStatusPolling(); showPage("login"); els.msgLogin.textContent = "Het phien, vui long dang nhap lai."; }
-els.formLogin.addEventListener("submit", handleLogin);
-els.btnLogout.addEventListener("click", handleLogout);
-els.btnUnlock.addEventListener("click", handleUnlock);
-els.btnLock.addEventListener("click", handleLock);
-els.navItems.forEach(n => n.addEventListener("click", (e) => { e.preventDefault(); showPage(n.dataset.page); }));
-els.inputPin.addEventListener("input", () => { els.msgPin.textContent = ""; els.resultArea.style.display = "none"; });
-showPage("login");
-  els.resultArea.style.display = "block";
-  const box = els.resultBox;
-  box.className = "result-box";
-  if (data.status === "succeeded") { box.classList.add("success"); box.textContent = `Thanh cong: ${data.code || ""} - ${data.message || ""}`; els.msgPin.textContent = ""; els.inputPin.value = ""; }
-  else if (data.status === "failed") { box.classList.add("error"); box.textContent = `That bai: ${data.code || ""} - ${data.message || ""}`; els.msgPin.textContent = ""; els.inputPin.value = ""; }
-  else if (data.status === "timed_out") { box.classList.add("error"); box.textContent = "Het han lenh (timeout)."; }
-  else { box.classList.add("pending"); box.textContent = "Dang xu ly..."; }
-}
+  function formatTime(iso) {
+    if (!iso) return "—";
+    try {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return iso;
+      return d.toLocaleString("vi-VN", { hour12: false });
+    } catch (_) {
+      return iso;
+    }
+  }
+
+  function uuid() {
+    if (crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+    });
+  }
+
+  function toast(message, type = "info") {
+    const el = document.createElement("div");
+    el.className = `toast ${type}`;
+    el.textContent = message;
+    $("toastContainer").appendChild(el);
+    setTimeout(() => el.remove(), 3500);
+  }
+
+  function setMsg(id, text, type = "error") {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = `msg ${text ? type : ""}`;
+  }
+
+  function openConfirm(title, message, onOk) {
+    $("confirmTitle").textContent = title;
+    $("confirmMessage").textContent = message;
+    confirmCallback = onOk;
+    $("confirmModal").classList.remove("hidden");
+  }
+
+  function closeConfirm() {
+    confirmCallback = null;
+    $("confirmModal").classList.add("hidden");
+  }
+
+  function isAdmin() {
+    return currentUser && currentUser.role === "admin";
+  }
+
+  function setAuthView(view) {
+    $("authShell").classList.remove("hidden");
+    $("appShell").classList.add("hidden");
+    $("cardLogin").classList.toggle("hidden", view !== "login");
+    $("cardRegister").classList.toggle("hidden", view !== "register");
+  }
+
+  function showApp() {
+    $("authShell").classList.add("hidden");
+    $("appShell").classList.remove("hidden");
+    $("userDisplay").textContent = currentUser.username;
+    $("userRoleBadge").textContent = currentUser.role;
+    $("userAvatar").textContent = currentUser.username.slice(0, 1).toUpperCase();
+    $("sidebarRoleLabel").textContent = isAdmin() ? "Admin Portal" : "Operator Portal";
+    document.querySelectorAll(".nav-admin-only").forEach((el) => {
+      el.classList.toggle("hidden", !isAdmin());
+    });
+    $("pollIntervalSelect").value = String(pollMs);
+    navigate("dashboard");
+    startPolling();
+  }
+
+  function navigate(page) {
+    const adminPages = ["users", "serial", "commands", "settings"];
+    if (adminPages.includes(page) && !isAdmin()) {
+      page = "dashboard";
+    }
+    currentPage = page;
+    document.querySelectorAll(".page").forEach((p) => p.classList.add("hidden"));
+    const target = $(`page-${page}`);
+    if (target) target.classList.remove("hidden");
+
+    document.querySelectorAll(".nav-item").forEach((item) => {
+      item.classList.toggle("active", item.dataset.page === page);
+    });
+
+    const meta = PAGE_META[page] || PAGE_META.dashboard;
+    $("pageTitle").textContent = meta.title;
+    $("pageSubtitle").textContent = meta.sub;
+
+    closeSidebar();
+
+    if (page === "dashboard") { refreshStatus(); refreshStats(); loadRecentEvents(); }
+    if (page === "control") refreshStatus();
+    if (page === "history") loadEvents(true);
+    if (page === "users") loadUsers();
+    if (page === "serial") { loadSerialPorts(); refreshStatus(); }
+    if (page === "commands") loadCommands();
+    if (page === "settings") checkHealth();
+  }
+
+  function closeSidebar() {
+    $("sidebar").classList.remove("open");
+    $("sidebarBackdrop").classList.remove("open");
+  }
+
+  function startPolling() {
+    stopPolling();
+    if (!currentUser || pollMs <= 0) return;
+    pollTimer = setInterval(() => {
+      if (!currentUser) return;
+      refreshStatus();
+      if (currentPage === "dashboard") {
+        refreshStats();
+        loadRecentEvents();
+      }
+    }, pollMs);
+  }
+
+  function stopPolling() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  }
+
+  function logoutWithReason(reason = "") {
+    stopPolling();
+    api.setToken(null);
+    currentUser = null;
+    lastStatus = null;
+    $("inputPass").value = "";
+    setAuthView("login");
+    setMsg("msgLogin", reason, reason ? "error" : "");
+  }
+
+  api.setUnauthorizedHandler(() => {
+    logoutWithReason("Phiên đã hết hạn. Vui lòng đăng nhập lại.");
+  });
+
+  /* ---------- Auth ---------- */
+  async function handleLogin(e) {
+    e.preventDefault();
+    const username = $("inputUser").value.trim();
+    const password = $("inputPass").value;
+    if (!username || !password) {
+      setMsg("msgLogin", "Vui lòng nhập đầy đủ tài khoản và mật khẩu.", "error");
+      return;
+    }
+    const btn = $("btnLoginSubmit");
+    btn.disabled = true;
+    setMsg("msgLogin", "");
+    try {
+      const data = await api.post("/auth/login", { username, password, client: "WEB" });
+      api.setToken(data.access_token);
+      currentUser = data.user;
+      $("inputPass").value = "";
+      toast(`Chào mừng ${currentUser.username}!`, "success");
+      showApp();
+    } catch (err) {
+      setMsg("msgLogin", err.message || "Sai tài khoản hoặc mật khẩu.", "error");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function handleRegister(e) {
+    e.preventDefault();
+    const username = $("regUser").value.trim();
+    const password = $("regPass").value;
+    const confirmPassword = $("regConfirmPass").value;
+    if (username.length < 3) {
+      setMsg("msgRegister", "Tài khoản phải tối thiểu 3 ký tự.", "error");
+      return;
+    }
+    if (password.length < 6) {
+      setMsg("msgRegister", "Mật khẩu phải tối thiểu 6 ký tự.", "error");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setMsg("msgRegister", "Mật khẩu nhập lại không khớp.", "error");
+      return;
+    }
+    const btn = $("btnRegisterSubmit");
+    btn.disabled = true;
+    setMsg("msgRegister", "");
+    try {
+      await api.post("/auth/register", {
+        username, password, confirm_password: confirmPassword, client: "WEB",
+      });
+      $("regUser").value = "";
+      $("regPass").value = "";
+      $("regConfirmPass").value = "";
+      $("inputUser").value = username;
+      $("inputPass").value = "";
+      setAuthView("login");
+      setMsg("msgLogin", "Đăng ký thành công! Vui lòng đăng nhập.", "success");
+      toast("Đăng ký thành công. Hãy đăng nhập để tiếp tục.", "success");
+    } catch (err) {
+      setMsg("msgRegister", err.message || "Đăng ký thất bại.", "error");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function handleLogout() {
+    api.post("/auth/logout").catch(() => {});
+    logoutWithReason("");
+    toast("Đã đăng xuất.", "info");
+  }
+
+  /* ---------- Status & Dashboard ---------- */
+  async function refreshStatus() {
+    if (!currentUser) return;
+    try {
+      const s = await api.get("/device/status");
+      lastStatus = s;
+      renderStatus(s);
+    } catch (_) {
+      $("sidebarDot").className = "dot offline";
+      $("sidebarConnText").textContent = "Mất kết nối backend";
+      $("connBadge").className = "badge danger";
+      $("connBadge").textContent = "OFFLINE";
+    }
+  }
+
+  function renderStatus(s) {
+    const isOnline = s.connection === "online";
+    const isHw = s.mode === "hardware";
+    const doorText = s.door === "closed" ? "Đóng" : s.door === "open" ? "Mở" : "Không rõ";
+    const boltText = s.bolt_commanded === "locked" ? "Đã khóa" : s.bolt_commanded === "unlocked" ? "Đang mở" : "Không rõ";
+    const connText = isOnline ? "ONLINE" : s.connection === "stale" ? "DỮ LIỆU CŨ" : "OFFLINE";
+    const alarmText = !s.alarm || s.alarm === "none" ? "Bình thường" : s.alarm;
+
+    $("modeBadge").className = `badge ${isHw ? "success" : "warning"}`;
+    $("modeBadge").textContent = isHw ? "THỰC TẾ" : "GIẢ LẬP";
+    $("connBadge").className = `badge ${isOnline ? "success" : "danger"}`;
+    $("connBadge").textContent = connText;
+    $("sidebarDot").className = `dot ${isOnline ? "online" : "offline"}`;
+    $("sidebarConnText").textContent = isOnline ? (isHw ? "Arduino đang kết nối" : "Mock đang hoạt động") : "Thiết bị ngoại tuyến";
+
+    // Dashboard KPI
+    $("kpiDoor").textContent = doorText;
+    $("kpiBolt").textContent = boltText;
+    $("kpiAlarm").textContent = alarmText;
+    $("kpiFailed").textContent = `${s.failed_attempts || 0} lần nhập sai`;
+    $("kpiLockout").textContent = s.lockout_remaining_s > 0 ? `Khóa tạm còn ${s.lockout_remaining_s}s` : "Không khóa tạm";
+    $("kpiUpdated").textContent = `Cập nhật: ${formatTime(s.updated_at)}`;
+    $("mockNotice").classList.toggle("hidden", isHw);
+
+    // Control page
+    $("valDoor").textContent = doorText;
+    $("valBolt").textContent = boltText;
+    $("valConn").textContent = connText;
+    $("valAlarm").textContent = alarmText;
+    $("valDistOut").textContent = s.distance_outside_cm != null ? `${s.distance_outside_cm} cm` : "—";
+    $("valDistIn").textContent = s.distance_inside_cm != null ? `${s.distance_inside_cm} cm` : "—";
+
+    const lockedOut = s.lockout_remaining_s > 0;
+    const lockoutBanner = $("lockoutBanner");
+    lockoutBanner.classList.toggle("hidden", !lockedOut);
+    if (lockedOut) {
+      lockoutBanner.textContent = `Thiết bị đang tạm khóa do nhập sai PIN nhiều lần. Thử lại sau ${s.lockout_remaining_s} giây.`;
+    }
+    const disableCtrl = !isOnline || lockedOut;
+    $("btnUnlock").disabled = disableCtrl;
+    $("btnLock").disabled = disableCtrl || s.door === "open";
+    $("inputPin").disabled = disableCtrl;
+
+    // Serial device info
+    $("infoDeviceId").textContent = s.device_id || "door-01";
+    $("infoMode").textContent = isHw ? "Hardware (Arduino)" : "Mock (Giả lập)";
+    $("infoConn").textContent = connText;
+    $("infoUpdatedAt").textContent = formatTime(s.updated_at);
+  }
+
+  async function refreshStats() {
+    if (!isAdmin()) return;
+    try {
+      const st = await api.get("/admin/stats");
+      $("kpiUsers").textContent = st.total_users;
+      $("kpiUsersSub").textContent = `${st.admin_users} Admin / ${st.operator_users} Operator`;
+      $("kpiEventsToday").textContent = st.events_today;
+      $("kpiEventsTotal").textContent = `Tổng: ${st.total_events}`;
+      $("kpiCommands").textContent = `${st.succeeded_commands} / ${st.failed_commands}`;
+      $("kpiCommandsTotal").textContent = `Tổng lệnh: ${st.total_commands}`;
+    } catch (_) {}
+  }
+
+  async function loadRecentEvents() {
+    try {
+      const data = await api.get("/events?limit=6");
+      const tbody = $("recentEventsBody");
+      if (!data.items || data.items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty">Chưa có sự kiện nào.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.items.map((e) => `
+        <tr>
+          <td>${escapeHtml(formatTime(e.timestamp))}</td>
+          <td>${escapeHtml(e.event)}</td>
+          <td><span class="badge primary">${escapeHtml(e.source)}</span></td>
+          <td>${escapeHtml(e.actor_id || "—")}</td>
+        </tr>
+      `).join("");
+    } catch (_) {}
+  }
+
+  /* ---------- Device Control ---------- */
+  function showCommandResult(res) {
+    const box = $("resultBox");
+    box.classList.remove("hidden", "success", "error", "pending");
+    if (res.status === "succeeded") {
+      box.classList.add("success");
+      box.textContent = `Thành công: ${res.code || ""} ${res.message ? "— " + res.message : ""}`;
+    } else if (res.status === "failed" || res.status === "timed_out") {
+      box.classList.add("error");
+      box.textContent = `Thất bại: ${res.code || ""} ${res.message ? "— " + res.message : ""}`;
+    } else {
+      box.classList.add("pending");
+      box.textContent = "Đang xử lý lệnh...";
+    }
+  }
+
+  async function pollCommand(requestId) {
+    for (let i = 0; i < 12; i++) {
+      await new Promise((r) => setTimeout(r, 400));
+      try {
+        const res = await api.get(`/commands/${requestId}`);
+        showCommandResult(res);
+        if (res.status !== "pending") {
+          refreshStatus();
+          return res;
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  async function handleUnlock() {
+    const pin = $("inputPin").value.trim();
+    if (!/^\d{4,8}$/.test(pin)) {
+      setMsg("msgPin", "Mã PIN phải gồm 4–8 chữ số.", "error");
+      return;
+    }
+    setMsg("msgPin", "");
+    const requestId = uuid();
+    try {
+      await api.post("/device/unlock", { request_id: requestId, pin });
+      $("inputPin").value = "";
+      showCommandResult({ status: "pending" });
+      await pollCommand(requestId);
+    } catch (err) {
+      setMsg("msgPin", err.message, "error");
+    }
+  }
+
+  async function handleLock() {
+    setMsg("msgPin", "");
+    const requestId = uuid();
+    try {
+      await api.post("/device/lock", { request_id: requestId });
+      showCommandResult({ status: "pending" });
+      await pollCommand(requestId);
+    } catch (err) {
+      setMsg("msgPin", err.message, "error");
+    }
+  }
+
+  async function handleChangePin(e) {
+    e.preventDefault();
+    const oldPin = $("oldPin").value.trim();
+    const newPin = $("newPin").value.trim();
+    const confirmNew = $("confirmNewPin").value.trim();
+    if (!/^\d{4,8}$/.test(oldPin) || !/^\d{4,8}$/.test(newPin)) {
+      setMsg("msgChangePin", "Mã PIN phải gồm 4–8 chữ số.", "error");
+      return;
+    }
+    if (newPin !== confirmNew) {
+      setMsg("msgChangePin", "PIN mới nhập lại không khớp.", "error");
+      return;
+    }
+    const btn = $("btnChangePin");
+    btn.disabled = true;
+    setMsg("msgChangePin", "");
+    const requestId = uuid();
+    try {
+      await api.post("/device/change-pin", { request_id: requestId, old_pin: oldPin, new_pin: newPin });
+      const res = await pollCommand(requestId);
+      if (res && res.status === "succeeded") {
+        setMsg("msgChangePin", "Đổi mã PIN thành công!", "success");
+        toast("Đã cập nhật mã PIN.", "success");
+        $("formChangePin").reset();
+      } else {
+        setMsg("msgChangePin", (res && res.message) || "Đổi mã PIN thất bại.", "error");
+      }
+    } catch (err) {
+      setMsg("msgChangePin", err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  /* ---------- History Events ---------- */
+  async function loadEvents(reset = true) {
+    if (reset) eventsCursor = null;
+    const params = new URLSearchParams({ limit: "30" });
+    const src = $("eventSource").value;
+    const q = $("eventSearch").value.trim();
+    if (src) params.set("source", src);
+    if (q) params.set("q", q);
+    if (!reset && eventsCursor) params.set("before_id", eventsCursor);
+
+    const tbody = $("eventsBody");
+    if (reset) tbody.innerHTML = '<tr><td colspan="5" class="empty">Đang tải...</td></tr>';
+    try {
+      const data = await api.get(`/events?${params.toString()}`);
+      eventsCursor = data.next_cursor;
+      const rows = (data.items || []).map((e) => `
+        <tr>
+          <td>${escapeHtml(formatTime(e.timestamp))}</td>
+          <td>${escapeHtml(e.event)}</td>
+          <td><span class="badge primary">${escapeHtml(e.source)}</span></td>
+          <td>${escapeHtml(e.actor_id || "—")}</td>
+          <td class="mono">${escapeHtml(e.request_id || "—")}</td>
+        </tr>
+      `).join("");
+      if (reset) {
+        tbody.innerHTML = rows || '<tr><td colspan="5" class="empty">Không có sự kiện phù hợp.</td></tr>';
+      } else if (rows) {
+        tbody.insertAdjacentHTML("beforeend", rows);
+      }
+      $("btnEventsMore").classList.toggle("hidden", !eventsCursor);
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty">${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+
+  async function exportEvents() {
+    const params = new URLSearchParams();
+    const src = $("eventSource").value;
+    const q = $("eventSearch").value.trim();
+    if (src) params.set("source", src);
+    if (q) params.set("q", q);
+    try {
+      await api.download(`/events/export?${params.toString()}`, "smartlock_events.csv");
+      toast("Đã xuất file smartlock_events.csv.", "success");
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  }
+
+  /* ---------- Users (Admin) ---------- */
+  async function loadUsers() {
+    if (!isAdmin()) return;
+    const q = $("userSearch").value.trim();
+    const tbody = $("usersBody");
+    tbody.innerHTML = '<tr><td colspan="4" class="empty">Đang tải...</td></tr>';
+    try {
+      const data = await api.get(`/users${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+      const items = data.items || [];
+      if (items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty">Không tìm thấy người dùng nào.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = items.map((u) => {
+        const isSelf = currentUser && u.username === currentUser.username;
+        return `
+          <tr>
+            <td><strong>${escapeHtml(u.username)}</strong> ${isSelf ? '<span class="badge primary">Bạn</span>' : ""}</td>
+            <td><span class="badge ${u.role === "admin" ? "warning" : "success"}">${escapeHtml(u.role.toUpperCase())}</span></td>
+            <td>${escapeHtml(formatTime(u.created_at))}</td>
+            <td class="text-right">
+              <button class="btn btn-outline btn-xs" data-edit-user='${escapeHtml(JSON.stringify(u))}'>Sửa</button>
+              <button class="btn btn-danger btn-xs" data-del-id="${escapeHtml(u.id)}" data-del-name="${escapeHtml(u.username)}" ${isSelf ? "disabled" : ""}>Xóa</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="4" class="empty">${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+
+  function openUserModal(user = null) {
+    setMsg("msgUserModal", "");
+    $("formUserModal").reset();
+    if (user) {
+      $("userModalTitle").textContent = `Sửa người dùng: ${user.username}`;
+      $("modalUserId").value = user.id;
+      $("modalUsername").value = user.username;
+      $("modalUsername").disabled = true;
+      $("modalRole").value = user.role;
+      $("modalPassword").required = false;
+      $("modalPasswordLabel").textContent = "Mật khẩu mới (để trống nếu giữ nguyên)";
+    } else {
+      $("userModalTitle").textContent = "Thêm người dùng mới";
+      $("modalUserId").value = "";
+      $("modalUsername").disabled = false;
+      $("modalRole").value = "operator";
+      $("modalPassword").required = true;
+      $("modalPasswordLabel").textContent = "Mật khẩu (tối thiểu 6 ký tự)";
+    }
+    $("userModal").classList.remove("hidden");
+  }
+
+  function closeUserModal() {
+    $("userModal").classList.add("hidden");
+  }
+
+  async function handleSaveUser(e) {
+    e.preventDefault();
+    const id = $("modalUserId").value;
+    const username = $("modalUsername").value.trim();
+    const role = $("modalRole").value;
+    const password = $("modalPassword").value;
+    setMsg("msgUserModal", "");
+    try {
+      if (id) {
+        const body = { role };
+        if (password) {
+          if (password.length < 6) {
+            setMsg("msgUserModal", "Mật khẩu phải tối thiểu 6 ký tự.", "error");
+            return;
+          }
+          body.password = password;
+        }
+        await api.patch(`/users/${id}`, body);
+        toast("Đã cập nhật người dùng.", "success");
+      } else {
+        if (!username || password.length < 6) {
+          setMsg("msgUserModal", "Nhập tên tài khoản và mật khẩu tối thiểu 6 ký tự.", "error");
+          return;
+        }
+        await api.post("/users", { username, password, role });
+        toast(`Đã thêm tài khoản ${username}.`, "success");
+      }
+      closeUserModal();
+      loadUsers();
+      refreshStats();
+    } catch (err) {
+      setMsg("msgUserModal", err.message, "error");
+    }
+  }
+
+  /* ---------- Serial (Admin) ---------- */
+  async function loadSerialPorts() {
+    if (!isAdmin()) return;
+    try {
+      const data = await api.get("/serial/ports");
+      const sel = $("serialPortSelect");
+      const ports = data.items || [];
+      sel.innerHTML = ports.length
+        ? ports.map((p) => `<option value="${escapeHtml(p.port)}">${escapeHtml(p.port)} — ${escapeHtml(p.description)}</option>`).join("")
+        : '<option value="">Không tìm thấy cổng COM</option>';
+    } catch (err) {
+      setMsg("msgSerial", err.message, "error");
+    }
+  }
+
+  async function handleSerialConnect() {
+    const port = $("serialPortSelect").value || "MOCK";
+    const baudrate = Number($("serialBaudSelect").value) || 115200;
+    try {
+      const res = await api.post("/serial/connect", { port, baudrate });
+      setMsg("msgSerial", `Đã kết nối (${res.port} — chế độ ${res.mode}).`, "success");
+      toast("Đã kết nối thiết bị.", "success");
+      refreshStatus();
+    } catch (err) {
+      setMsg("msgSerial", err.message, "error");
+    }
+  }
+
+  async function handleSerialDisconnect() {
+    try {
+      await api.post("/serial/disconnect");
+      setMsg("msgSerial", "Đã ngắt kết nối thiết bị.", "success");
+      toast("Đã ngắt kết nối thiết bị.", "info");
+      refreshStatus();
+    } catch (err) {
+      setMsg("msgSerial", err.message, "error");
+    }
+  }
+
+  /* ---------- Commands (Admin) ---------- */
+  async function loadCommands() {
+    if (!isAdmin()) return;
+    const status = $("cmdStatusFilter").value;
+    const tbody = $("commandsBody");
+    tbody.innerHTML = '<tr><td colspan="6" class="empty">Đang tải...</td></tr>';
+    try {
+      const data = await api.get(`/commands?limit=50${status ? `&status=${encodeURIComponent(status)}` : ""}`);
+      const items = data.items || [];
+      if (items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty">Chưa có lệnh nào.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = items.map((c) => {
+        const cls = c.status === "succeeded" ? "success" : c.status === "pending" ? "primary" : "danger";
+        return `
+          <tr>
+            <td>${escapeHtml(formatTime(c.created_at))}</td>
+            <td><strong>${escapeHtml(c.cmd)}</strong></td>
+            <td><span class="badge ${cls}">${escapeHtml(c.status)}</span></td>
+            <td class="mono">${escapeHtml(c.code || "—")}</td>
+            <td>${escapeHtml(c.message || "—")}</td>
+            <td class="mono">${escapeHtml(c.id)}</td>
+          </tr>
+        `;
+      }).join("");
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty">${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+
+  /* ---------- Settings ---------- */
+  async function checkHealth() {
+    $("settingsBackend").textContent = window.location.origin;
+    try {
+      const h = await api.get("/health");
+      $("settingsHealth").textContent = h.status === "ok" ? "Hoạt động tốt" : h.status;
+      $("settingsVersion").textContent = h.version || "—";
+      $("settingsMode").textContent = h.mode === "hardware" ? "Hardware (Arduino)" : "Mock (Giả lập)";
+    } catch (err) {
+      $("settingsHealth").textContent = "Lỗi kết nối";
+    }
+  }
+
+  /* ---------- Wire Events ---------- */
+  function bindEvents() {
+    // Auth
+    $("formLogin").addEventListener("submit", handleLogin);
+    $("formRegister").addEventListener("submit", handleRegister);
+    $("linkToRegister").addEventListener("click", (e) => { e.preventDefault(); setMsg("msgRegister", ""); setAuthView("register"); });
+    $("linkToLogin").addEventListener("click", (e) => { e.preventDefault(); setMsg("msgLogin", ""); setAuthView("login"); });
+    $("btnLogout").addEventListener("click", handleLogout);
+
+    // Password toggles
+    document.querySelectorAll(".btn-eye").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const input = $(btn.dataset.toggle);
+        if (input) input.type = input.type === "password" ? "text" : "password";
+      });
+    });
+
+    // Navigation
+    document.querySelectorAll(".nav-item").forEach((item) => {
+      item.addEventListener("click", (e) => {
+        e.preventDefault();
+        navigate(item.dataset.page);
+      });
+    });
+    document.querySelectorAll("[data-nav]").forEach((btn) => {
+      btn.addEventListener("click", () => navigate(btn.dataset.nav));
+    });
+    $("btnMenu").addEventListener("click", () => {
+      $("sidebar").classList.toggle("open");
+      $("sidebarBackdrop").classList.toggle("open");
+    });
+    $("sidebarBackdrop").addEventListener("click", closeSidebar);
+
+    // Control & PIN
+    $("btnUnlock").addEventListener("click", handleUnlock);
+    $("btnLock").addEventListener("click", handleLock);
+    $("inputPin").addEventListener("keydown", (e) => { if (e.key === "Enter") handleUnlock(); });
+    $("formChangePin").addEventListener("submit", handleChangePin);
+
+    // Events
+    $("btnEventFilter").addEventListener("click", () => loadEvents(true));
+    $("eventSource").addEventListener("change", () => loadEvents(true));
+    $("eventSearch").addEventListener("keydown", (e) => { if (e.key === "Enter") loadEvents(true); });
+    $("btnEventsMore").addEventListener("click", () => loadEvents(false));
+    $("btnEventExport").addEventListener("click", exportEvents);
+
+    // Users
+    $("btnUserSearch").addEventListener("click", loadUsers);
+    $("userSearch").addEventListener("keydown", (e) => { if (e.key === "Enter") loadUsers(); });
+    $("btnOpenAddUser").addEventListener("click", () => openUserModal(null));
+    $("btnCloseUserModal").addEventListener("click", closeUserModal);
+    $("btnCancelUserModal").addEventListener("click", closeUserModal);
+    $("formUserModal").addEventListener("submit", handleSaveUser);
+    $("usersBody").addEventListener("click", (e) => {
+      const editBtn = e.target.closest("[data-edit-user]");
+      if (editBtn) {
+        openUserModal(JSON.parse(editBtn.dataset.editUser));
+        return;
+      }
+      const delBtn = e.target.closest("[data-del-id]");
+      if (delBtn && !delBtn.disabled) {
+        const id = delBtn.dataset.delId;
+        const name = delBtn.dataset.delName;
+        openConfirm("Xóa người dùng", `Bạn chắc chắn muốn xóa tài khoản "${name}"?`, async () => {
+          try {
+            await api.del(`/users/${id}`);
+            toast(`Đã xóa tài khoản ${name}.`, "success");
+            loadUsers();
+            refreshStats();
+          } catch (err) {
+            toast(err.message, "error");
+          }
+        });
+      }
+    });
+
+    // Confirm modal
+    $("btnConfirmCancel").addEventListener("click", closeConfirm);
+    $("btnConfirmOk").addEventListener("click", async () => {
+      const fn = confirmCallback;
+      closeConfirm();
+      if (fn) await fn();
+    });
+
+    // Serial
+    $("btnRefreshPorts").addEventListener("click", loadSerialPorts);
+    $("btnSerialConnect").addEventListener("click", handleSerialConnect);
+    $("btnSerialDisconnect").addEventListener("click", handleSerialDisconnect);
+
+    // Commands
+    $("cmdStatusFilter").addEventListener("change", loadCommands);
+    $("btnCmdRefresh").addEventListener("click", loadCommands);
+
+    // Settings
+    $("btnCheckHealth").addEventListener("click", checkHealth);
+    $("pollIntervalSelect").addEventListener("change", (e) => {
+      pollMs = Number(e.target.value);
+      localStorage.setItem("smartlock_poll_ms", String(pollMs));
+      startPolling();
+      toast("Đã lưu chu kỳ cập nhật.", "success");
+    });
+  }
+
+  bindEvents();
+  setAuthView("login");
+})();

@@ -67,6 +67,7 @@ class AppState extends ChangeNotifier {
   bool backendOnline=false,active=true,loggingIn=false,busy=false,loadingEvents=false,eventsLoaded=false;
   bool _polling=false,_checking=false,_disposed=false,_loading=false;
   int _epoch=0,_statusGeneration=0;
+  bool _registering=false;
   String? pendingId;
   String commandMessage='',eventsError='',statusError='';
   bool commandError=false;
@@ -122,6 +123,30 @@ class AppState extends ChangeNotifier {
       api.close();
       if(_current(epoch)) sessionNotice=e is ApiException?e.message:'Không thể đăng nhập.';
     } finally {if(_current(epoch)){loggingIn=false;_notify();}}
+  }
+
+  Future<bool> register(String name,String password,String confirmPassword) async {
+    if(loggingIn||loggedIn||_registering)return false;
+    loggingIn=true;_registering=true;sessionNotice='';_notify();
+    final epoch=++_epoch;
+    final api=_makeApi(server);
+    try{
+      final json=object(await api.post('/auth/register',body:{
+        'username':name,'password':password,'confirm_password':confirmPassword,'client':'MOBILE'}));
+      final user=object(json['user']);
+      if(user['username'] is! String||
+          !['admin','operator'].contains(user['role'])) throw const ApiException('Phản hồi đăng ký không hợp lệ.',502);
+      if(!_current(epoch))return false;
+      sessionNotice='Đăng ký thành công. Vui lòng đăng nhập.';
+      return true;
+    } catch(e) {
+      if(_current(epoch)) sessionNotice=e is ApiException?e.message:'Không thể đăng ký.';
+      return false;
+    } finally {
+      api.close();
+      _registering=false;
+      if(_current(epoch)){loggingIn=false;_notify();}
+    }
   }
   void _startPolling(){
     _timer?.cancel();

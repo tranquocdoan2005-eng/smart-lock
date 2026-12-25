@@ -58,7 +58,7 @@ class ApiClient {
     404 => 'Không tìm thấy API hoặc yêu cầu.',
     409 => 'Thiết bị đang bận hoặc cửa đang mở.',
     422 => 'Dữ liệu không hợp lệ.',
-    429 => 'Thiết bị đang tạm khóa.',
+    429 => 'Bạn đã gửi quá nhiều yêu cầu, vui lòng chờ một lúc.',
     503 => 'Máy chủ chưa kết nối Arduino.',
     _ => 'Máy chủ trả lỗi HTTP $code.',
   };

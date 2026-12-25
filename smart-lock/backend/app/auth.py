@@ -1,11 +1,9 @@
 import secrets
 import time
 from typing import Optional
-from passlib.context import CryptContext
+import bcrypt
 from app.database import SessionLocal
 from app.models import User
-
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 # In-memory token store (opaque tokens). In production, replace with Redis/DB.
 TOKEN_STORE = {}  # token -> {"username": str, "role": str, "expires_at": float}
@@ -13,11 +11,14 @@ TOKEN_TTL_SECONDS = 28800  # 8 hours
 
 
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+    try:
+        return bcrypt.checkpw(plain_password.encode("utf-8"), hashed_password.encode("utf-8"))
+    except (ValueError, TypeError):
+        return False
 
 
 def create_token(username: str, role: str) -> str:

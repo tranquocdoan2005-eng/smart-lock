@@ -1,9 +1,8 @@
 from fastapi import APIRouter, HTTPException, Header, Depends
 from typing import Optional
 import serial.tools.list_ports
-from app import schemas, auth, crud
+from app import schemas, auth, crud, driver_manager
 from app.database import SessionLocal
-from app.main import serial_driver
 
 router = APIRouter(prefix="/serial", tags=["serial"])
 
@@ -37,29 +36,40 @@ def list_ports(current_admin: dict = Depends(get_current_admin)):
 
 
 @router.post("/connect")
-def connect_serial(req: schemas.SerialConnectRequest, current_admin: dict = Depends(get_current_admin)):
-    if not serial_driver:
+def connect_serial(
+    req: schemas.SerialConnectRequest,
+    current_admin: dict = Depends(get_current_admin),
+    db=Depends(get_db),
+):
+    driver = driver_manager.get_driver()
+    if not driver:
         raise HTTPException(status_code=503, detail="Serial driver chua khoi tao")
     try:
-        serial_driver.connect(req.port, req.baudrate)
-        # Update DB status
-        db = SessionLocal()
-        try:
-            crud.update_device_status(db, mode="hardware", connection="online")
-        finally:
-            db.close()
-        return {"status": "connected", "port": req.port}
+        driver.connect(req.port, req.baudrate)
+        mode = driver.get_mode()
+        crud.update_device_status(db, mode=mode, connection="online")
+        crud.create_event(db, {
+            "event": f"serial:connected:{req.port}",
+            "source": "SYSTEM",
+            "actor_id": current_admin.get("sub"),
+        })
+        return {"status": "connected", "port": req.port, "mode": mode}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Khong the mo COM: {str(e)}")
 
 
 @router.post("/disconnect", status_code=204)
-def disconnect_serial(current_admin: dict = Depends(get_current_admin)):
-    if serial_driver:
-        serial_driver.disconnect()
-        db = SessionLocal()
-        try:
-            crud.update_device_status(db, mode="mock", connection="offline")
-        finally:
-            db.close()
+def disconnect_serial(
+    current_admin: dict = Depends(get_current_admin),
+    db=Depends(get_db),
+):
+    driver = driver_manager.get_driver()
+    if driver:
+        driver.disconnect()
+        crud.update_device_status(db, mode=driver.get_mode(), connection="offline")
+        crud.create_event(db, {
+            "event": "serial:disconnected",
+            "source": "SYSTEM",
+            "actor_id": current_admin.get("sub"),
+        })
     return None

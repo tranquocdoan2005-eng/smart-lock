@@ -89,7 +89,21 @@ class UserCreate(BaseModel):
     role: str = "operator"
 
 
+class UserUpdate(BaseModel):
+    role: Optional[str] = None
+    password: Optional[str] = None
+
+
 class UserOut(BaseModel):
     id: str
     username: str
     role: str
+    created_at: Optional[str] = None
+
+
+# Auth register
+class RegisterRequest(BaseModel):
+    username: str
+    password: str
+    confirm_password: str
+    client: str = "WEB"

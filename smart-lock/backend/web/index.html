@@ -2,117 +2,520 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Nhat Lock - Dieu khien</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartLock Admin — Quản trị hệ thống</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <div class="app">
-    <aside class="sidebar">
-      <div class="brand">Nhat Lock</div>
-      <nav>
-        <a href="#" class="nav-item active" data-page="control">Dieu khien</a>
-        <a href="#" class="nav-item" data-page="history">Lich su</a>
-        <a href="#" class="nav-item" data-page="settings">Cai dat</a>
-        <a href="#" class="nav-item nav-admin" data-page="users" style="display:none;">Quan ly nguoi dung</a>
+  <!-- Toast container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- Auth Shell (Login / Register) -->
+  <div id="authShell" class="auth-shell">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-logo">SL</div>
+        <div>
+          <div class="brand-title">SmartLock</div>
+          <div class="brand-sub">Cổng quản trị &amp; điều khiển</div>
+        </div>
+      </div>
+
+      <!-- Login Form -->
+      <div id="cardLogin">
+        <h2 class="auth-heading">Đăng nhập</h2>
+        <p class="auth-desc">Sử dụng tài khoản hệ thống để vào bảng điều khiển.</p>
+        <form id="formLogin">
+          <div class="field">
+            <label for="inputUser">Tài khoản</label>
+            <input type="text" id="inputUser" placeholder="Nhập tên đăng nhập" autocomplete="username" required />
+          </div>
+          <div class="field">
+            <label for="inputPass">Mật khẩu</label>
+            <div class="input-pw">
+              <input type="password" id="inputPass" placeholder="Nhập mật khẩu" autocomplete="current-password" required />
+              <button type="button" class="btn-eye" data-toggle="inputPass" title="Hiện/ẩn">👁</button>
+            </div>
+          </div>
+          <input type="hidden" id="inputClient" value="WEB" />
+          <button type="submit" id="btnLoginSubmit" class="btn btn-primary btn-block">Đăng nhập</button>
+          <div id="msgLogin" class="msg"></div>
+        </form>
+        <div class="auth-switch">
+          Chưa có tài khoản? <a href="#" id="linkToRegister">Đăng ký ngay</a>
+        </div>
+      </div>
+
+      <!-- Register Form -->
+      <div id="cardRegister" class="hidden">
+        <h2 class="auth-heading">Đăng ký tài khoản</h2>
+        <p class="auth-desc">Tạo tài khoản mới, sau đó đăng nhập để vào hệ thống.</p>
+        <form id="formRegister">
+          <div class="field">
+            <label for="regUser">Tài khoản</label>
+            <input type="text" id="regUser" placeholder="Tối thiểu 3 ký tự" autocomplete="username" required />
+          </div>
+          <div class="field">
+            <label for="regPass">Mật khẩu</label>
+            <div class="input-pw">
+              <input type="password" id="regPass" placeholder="Tối thiểu 6 ký tự" autocomplete="new-password" required />
+              <button type="button" class="btn-eye" data-toggle="regPass" title="Hiện/ẩn">👁</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="regConfirmPass">Nhập lại mật khẩu</label>
+            <div class="input-pw">
+              <input type="password" id="regConfirmPass" placeholder="Xác nhận mật khẩu" autocomplete="new-password" required />
+              <button type="button" class="btn-eye" data-toggle="regConfirmPass" title="Hiện/ẩn">👁</button>
+            </div>
+          </div>
+          <button type="submit" id="btnRegisterSubmit" class="btn btn-primary btn-block">Đăng ký</button>
+          <div id="msgRegister" class="msg"></div>
+        </form>
+        <div class="auth-switch">
+          Đã có tài khoản? <a href="#" id="linkToLogin">Quay lại đăng nhập</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin App Shell -->
+  <div id="appShell" class="app hidden">
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-logo sm">SL</div>
+        <div>
+          <div class="brand-title">SmartLock</div>
+          <div class="brand-sub" id="sidebarRoleLabel">Admin Portal</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <div class="nav-group-label">CHUNG</div>
+        <a href="#" class="nav-item active" data-page="dashboard"><span>📊</span> Tổng quan</a>
+        <a href="#" class="nav-item" data-page="control"><span>🔐</span> Điều khiển cửa</a>
+        <a href="#" class="nav-item" data-page="history"><span>📜</span> Lịch sử sự kiện</a>
+        <a href="#" class="nav-item" data-page="pin"><span>🔑</span> Đổi mã PIN</a>
+
+        <div class="nav-group-label nav-admin-only hidden">QUẢN TRỊ HỆ THỐNG</div>
+        <a href="#" class="nav-item nav-admin-only hidden" data-page="users"><span>👥</span> Người dùng</a>
+        <a href="#" class="nav-item nav-admin-only hidden" data-page="serial"><span>🔌</span> Thiết bị &amp; Serial</a>
+        <a href="#" class="nav-item nav-admin-only hidden" data-page="commands"><span>⚡</span> Nhật ký lệnh</a>
+        <a href="#" class="nav-item nav-admin-only hidden" data-page="settings"><span>⚙️</span> Cài đặt hệ thống</a>
       </nav>
+
       <div class="sidebar-footer">
-        <div class="mode-label" id="modeLabel">Che do: <span id="modeValue">...</span></div>
-        <div class="conn-status" id="connStatus">Dang tai...</div>
-        <button id="btnLogout" class="btn-logout">Dang xuat</button>
+        <div class="conn-pill" id="sidebarConn">
+          <span class="dot" id="sidebarDot"></span>
+          <span id="sidebarConnText">Đang kiểm tra...</span>
+        </div>
+        <button id="btnLogout" class="btn btn-outline btn-block">Đăng xuất</button>
       </div>
     </aside>
 
-    <main class="content">
+    <main class="main">
       <header class="topbar">
-        <h1>Dieu khien cua</h1>
-        <div class="user-info">
-          <span id="userDisplay">Chua dang nhap</span>
+        <div class="topbar-left">
+          <button id="btnMenu" class="btn-icon mobile-only" aria-label="Menu">☰</button>
+          <div>
+            <h1 id="pageTitle">Tổng quan</h1>
+            <p class="topbar-sub" id="pageSubtitle">Theo dõi trạng thái khóa thông minh theo thời gian thực</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span class="badge" id="modeBadge">...</span>
           <span class="badge" id="connBadge">...</span>
+          <div class="user-chip">
+            <span class="avatar" id="userAvatar">A</span>
+            <div class="user-meta">
+              <div id="userDisplay" class="user-name">...</div>
+              <div id="userRoleBadge" class="user-role">...</div>
+            </div>
+          </div>
         </div>
       </header>
 
-      <!-- Login card (shown when not authenticated) -->
-      <section id="cardLogin" class="card">
-        <h2>Dang nhap</h2>
-        <form id="formLogin">
-          <div class="field">
-            <label>Tai khoan</label>
-            <input type="text" id="inputUser" required />
+      <div class="content">
+        <!-- 1. DASHBOARD -->
+        <section id="page-dashboard" class="page">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Cánh cửa</div>
+              <div class="kpi-value" id="kpiDoor">—</div>
+              <div class="kpi-foot" id="kpiUpdated">Chưa cập nhật</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Trạng thái chốt</div>
+              <div class="kpi-value" id="kpiBolt">—</div>
+              <div class="kpi-foot" id="kpiLockout">Không khóa tạm</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Cảnh báo / Sai PIN</div>
+              <div class="kpi-value" id="kpiAlarm">—</div>
+              <div class="kpi-foot" id="kpiFailed">0 lần nhập sai</div>
+            </div>
+            <div class="kpi-card nav-admin-only hidden">
+              <div class="kpi-label">Người dùng</div>
+              <div class="kpi-value" id="kpiUsers">—</div>
+              <div class="kpi-foot" id="kpiUsersSub">Admin / Operator</div>
+            </div>
+            <div class="kpi-card nav-admin-only hidden">
+              <div class="kpi-label">Sự kiện hôm nay</div>
+              <div class="kpi-value" id="kpiEventsToday">—</div>
+              <div class="kpi-foot" id="kpiEventsTotal">Tổng: 0</div>
+            </div>
+            <div class="kpi-card nav-admin-only hidden">
+              <div class="kpi-label">Lệnh thành công / lỗi</div>
+              <div class="kpi-value" id="kpiCommands">—</div>
+              <div class="kpi-foot" id="kpiCommandsTotal">Tổng lệnh: 0</div>
+            </div>
           </div>
-          <div class="field">
-            <label>Mat khau</label>
-            <input type="password" id="inputPass" required />
-          </div>
-          <div class="field">
-            <label>Client</label>
-            <select id="inputClient">
-              <option value="WEB">WEB</option>
-            </select>
-          </div>
-          <button type="submit" class="btn-primary">Dang nhap</button>
-          <div id="msgLogin" class="msg error"></div>
-        </form>
-      </section>
 
-      <!-- Control card -->
-      <section id="cardControl" class="card hidden">
-        <h2>Dieu khien</h2>
-        <div class="status-grid">
-          <div class="status-item">
-            <span class="label">Canh bao</span>
-            <span class="value" id="valAlarm">Khong</span>
-          </div>
-          <div class="status-item">
-            <span class="label">Canh cua</span>
-            <span class="value" id="valDoor">...</span>
-          </div>
-          <div class="status-item">
-            <span class="label">Chot</span>
-            <span class="value" id="valBolt">...</span>
-          </div>
-          <div class="status-item">
-            <span class="label">Ket noi</span>
-            <span class="value" id="valConn">...</span>
-          </div>
-        </div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h2>Thao tác nhanh</h2>
+              </div>
+              <div class="quick-actions">
+                <button class="btn btn-primary" data-nav="control">🔐 Điều khiển cửa</button>
+                <button class="btn btn-outline" data-nav="pin">🔑 Đổi mã PIN</button>
+                <button class="btn btn-outline nav-admin-only hidden" data-nav="users">👥 Quản lý user</button>
+                <button class="btn btn-outline nav-admin-only hidden" data-nav="serial">🔌 Cổng Serial</button>
+              </div>
+              <div id="mockNotice" class="callout warning hidden">
+                <strong>Chế độ GIẢ LẬP (Mock):</strong> Dữ liệu không phải từ phần cứng Arduino thật. PIN mặc định mô phỏng: <code>123456</code>.
+              </div>
+            </div>
 
-        <div class="pin-area">
-          <label for="inputPin">Ma PIN</label>
-          <input type="password" id="inputPin" maxlength="8" placeholder="4-8 chu so" />
-          <div class="pin-actions">
-            <button id="btnUnlock" class="btn-primary">Mo khoa</button>
-            <button id="btnLock" class="btn-danger">Khoa cua</button>
+            <div class="card">
+              <div class="card-header">
+                <h2>Sự kiện gần đây</h2>
+                <button class="btn-link" data-nav="history">Xem tất cả →</button>
+              </div>
+              <div class="table-wrap">
+                <table class="table compact">
+                  <thead>
+                    <tr>
+                      <th>Thời gian</th>
+                      <th>Sự kiện</th>
+                      <th>Nguồn</th>
+                      <th>Người thực hiện</th>
+                    </tr>
+                  </thead>
+                  <tbody id="recentEventsBody">
+                    <tr><td colspan="4" class="empty">Đang tải...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
-          <div id="msgPin" class="msg"></div>
-        </div>
+        </section>
 
-        <div class="result-area" id="resultArea" style="display:none;">
-          <div class="result-box" id="resultBox"></div>
-        </div>
-      </section>
+        <!-- 2. CONTROL -->
+        <section id="page-control" class="page hidden">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header"><h2>Trạng thái thiết bị</h2></div>
+              <div class="status-grid">
+                <div class="status-item">
+                  <span class="label">Cánh cửa</span>
+                  <span class="value" id="valDoor">—</span>
+                </div>
+                <div class="status-item">
+                  <span class="label">Chốt khóa</span>
+                  <span class="value" id="valBolt">—</span>
+                </div>
+                <div class="status-item">
+                  <span class="label">Kết nối</span>
+                  <span class="value" id="valConn">—</span>
+                </div>
+                <div class="status-item">
+                  <span class="label">Cảnh báo</span>
+                  <span class="value" id="valAlarm">—</span>
+                </div>
+                <div class="status-item">
+                  <span class="label">Cảm biến ngoài</span>
+                  <span class="value" id="valDistOut">—</span>
+                </div>
+                <div class="status-item">
+                  <span class="label">Cảm biến trong</span>
+                  <span class="value" id="valDistIn">—</span>
+                </div>
+              </div>
+              <div id="lockoutBanner" class="callout danger hidden"></div>
+            </div>
 
-      <!-- History card -->
-      <section id="cardHistory" class="card hidden">
-        <h2>Lich su su kien</h2>
-        <div id="historyList">Dang tai...</div>
-      </section>
+            <div class="card">
+              <div class="card-header"><h2>Điều khiển khóa</h2></div>
+              <div class="field">
+                <label for="inputPin">Mã PIN (4–8 chữ số)</label>
+                <div class="input-pw">
+                  <input type="password" id="inputPin" maxlength="8" inputmode="numeric" placeholder="Nhập mã PIN để mở khóa" />
+                  <button type="button" class="btn-eye" data-toggle="inputPin" title="Hiện/ẩn">👁</button>
+                </div>
+              </div>
+              <div class="btn-row">
+                <button id="btnUnlock" class="btn btn-primary">🔓 Mở khóa</button>
+                <button id="btnLock" class="btn btn-danger">🔒 Khóa cửa</button>
+              </div>
+              <div id="msgPin" class="msg"></div>
+              <div id="resultBox" class="result-box hidden"></div>
+            </div>
+          </div>
+        </section>
 
-      <!-- Settings card -->
-      <section id="cardSettings" class="card hidden">
-        <h2>Cai dat</h2>
-        <p>Che do hien tai: <span id="settingsMode"></span></p>
-        <p>Backend: <span id="settingsBackend"></span></p>
-      </section>
+        <!-- 3. HISTORY -->
+        <section id="page-history" class="page hidden">
+          <div class="card">
+            <div class="card-header wrap">
+              <h2>Lịch sử sự kiện</h2>
+              <div class="toolbar">
+                <input type="text" id="eventSearch" class="input-sm" placeholder="Tìm sự kiện / người dùng..." />
+                <select id="eventSource" class="input-sm">
+                  <option value="">Tất cả nguồn</option>
+                  <option value="WEB">WEB</option>
+                  <option value="MOBILE">MOBILE</option>
+                  <option value="DESKTOP">DESKTOP</option>
+                  <option value="KEYPAD">KEYPAD</option>
+                  <option value="SYSTEM">SYSTEM</option>
+                </select>
+                <button id="btnEventFilter" class="btn btn-outline btn-sm">Lọc</button>
+                <button id="btnEventExport" class="btn btn-primary btn-sm nav-admin-only hidden">⬇ Xuất CSV</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Thời gian</th>
+                    <th>Sự kiện</th>
+                    <th>Nguồn</th>
+                    <th>Tài khoản</th>
+                    <th>Request ID</th>
+                  </tr>
+                </thead>
+                <tbody id="eventsBody">
+                  <tr><td colspan="5" class="empty">Đang tải...</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="card-footer">
+              <button id="btnEventsMore" class="btn btn-outline btn-sm hidden">Tải thêm</button>
+            </div>
+          </div>
+        </section>
 
-      <!-- Users card (admin only) -->
-      <section id="cardUsers" class="card hidden">
-        <h2>Quan ly nguoi dung</h2>
-        <div id="usersList">Dang tai...</div>
-      </section>
+        <!-- 4. CHANGE PIN -->
+        <section id="page-pin" class="page hidden">
+          <div class="card narrow">
+            <div class="card-header"><h2>Đổi mã PIN thiết bị</h2></div>
+            <form id="formChangePin">
+              <div class="field">
+                <label for="oldPin">PIN hiện tại</label>
+                <input type="password" id="oldPin" maxlength="8" inputmode="numeric" placeholder="4–8 chữ số" required />
+              </div>
+              <div class="field">
+                <label for="newPin">PIN mới</label>
+                <input type="password" id="newPin" maxlength="8" inputmode="numeric" placeholder="4–8 chữ số" required />
+              </div>
+              <div class="field">
+                <label for="confirmNewPin">Nhập lại PIN mới</label>
+                <input type="password" id="confirmNewPin" maxlength="8" inputmode="numeric" placeholder="Xác nhận PIN mới" required />
+              </div>
+              <button type="submit" id="btnChangePin" class="btn btn-primary btn-block">Cập nhật mã PIN</button>
+              <div id="msgChangePin" class="msg"></div>
+            </form>
+          </div>
+        </section>
+
+        <!-- 5. USERS (ADMIN) -->
+        <section id="page-users" class="page hidden">
+          <div class="card">
+            <div class="card-header wrap">
+              <h2>Quản lý người dùng</h2>
+              <div class="toolbar">
+                <input type="text" id="userSearch" class="input-sm" placeholder="Tìm theo tên hoặc quyền..." />
+                <button id="btnUserSearch" class="btn btn-outline btn-sm">Tìm</button>
+                <button id="btnOpenAddUser" class="btn btn-primary btn-sm">+ Thêm người dùng</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Tài khoản</th>
+                    <th>Vai trò</th>
+                    <th>Ngày tạo</th>
+                    <th class="text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="usersBody">
+                  <tr><td colspan="4" class="empty">Đang tải...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. SERIAL (ADMIN) -->
+        <section id="page-serial" class="page hidden">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h2>Cổng Serial (Arduino)</h2>
+                <button id="btnRefreshPorts" class="btn btn-outline btn-sm">↻ Quét lại</button>
+              </div>
+              <div class="field">
+                <label for="serialPortSelect">Chọn cổng COM</label>
+                <select id="serialPortSelect">
+                  <option value="">— Chưa chọn cổng —</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="serialBaudSelect">Baudrate</label>
+                <select id="serialBaudSelect">
+                  <option value="115200">115200</option>
+                  <option value="9600">9600</option>
+                  <option value="57600">57600</option>
+                </select>
+              </div>
+              <div class="btn-row">
+                <button id="btnSerialConnect" class="btn btn-primary">Kết nối</button>
+                <button id="btnSerialDisconnect" class="btn btn-danger">Ngắt kết nối</button>
+              </div>
+              <div id="msgSerial" class="msg"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h2>Thông tin thiết bị</h2></div>
+              <dl class="info-list">
+                <div><dt>Device ID</dt><dd id="infoDeviceId">door-01</dd></div>
+                <div><dt>Chế độ</dt><dd id="infoMode">—</dd></div>
+                <div><dt>Trạng thái kết nối</dt><dd id="infoConn">—</dd></div>
+                <div><dt>Cập nhật cuối</dt><dd id="infoUpdatedAt">—</dd></div>
+              </dl>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. COMMANDS (ADMIN) -->
+        <section id="page-commands" class="page hidden">
+          <div class="card">
+            <div class="card-header wrap">
+              <h2>Nhật ký lệnh</h2>
+              <div class="toolbar">
+                <select id="cmdStatusFilter" class="input-sm">
+                  <option value="">Tất cả trạng thái</option>
+                  <option value="succeeded">Thành công</option>
+                  <option value="failed">Thất bại</option>
+                  <option value="pending">Đang xử lý</option>
+                  <option value="timed_out">Hết hạn</option>
+                </select>
+                <button id="btnCmdRefresh" class="btn btn-outline btn-sm">↻ Làm mới</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Thời gian</th>
+                    <th>Lệnh</th>
+                    <th>Trạng thái</th>
+                    <th>Mã</th>
+                    <th>Nội dung</th>
+                    <th>Request ID</th>
+                  </tr>
+                </thead>
+                <tbody id="commandsBody">
+                  <tr><td colspan="6" class="empty">Đang tải...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. SETTINGS (ADMIN) -->
+        <section id="page-settings" class="page hidden">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header"><h2>Thông tin Backend</h2></div>
+              <dl class="info-list">
+                <div><dt>Trạng thái API</dt><dd id="settingsHealth">—</dd></div>
+                <div><dt>Phiên bản</dt><dd id="settingsVersion">—</dd></div>
+                <div><dt>Chế độ vận hành</dt><dd id="settingsMode">—</dd></div>
+                <div><dt>Địa chỉ máy chủ</dt><dd id="settingsBackend">—</dd></div>
+              </dl>
+              <button id="btnCheckHealth" class="btn btn-outline btn-sm">Kiểm tra kết nối</button>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h2>Tùy chọn hiển thị</h2></div>
+              <div class="field">
+                <label for="pollIntervalSelect">Chu kỳ tự động cập nhật trạng thái</label>
+                <select id="pollIntervalSelect">
+                  <option value="2000">Mỗi 2 giây (mặc định)</option>
+                  <option value="5000">Mỗi 5 giây</option>
+                  <option value="0">Tạm dừng tự động cập nhật</option>
+                </select>
+              </div>
+              <p class="hint">Thiết lập này chỉ áp dụng trên trình duyệt hiện tại của bạn.</p>
+            </div>
+          </div>
+        </section>
+      </div>
     </main>
   </div>
 
+  <!-- Modal Add/Edit User -->
+  <div id="userModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="userModalTitle">Thêm người dùng</h3>
+        <button id="btnCloseUserModal" class="btn-icon" aria-label="Đóng">✕</button>
+      </div>
+      <form id="formUserModal">
+        <input type="hidden" id="modalUserId" />
+        <div class="field" id="modalUserField">
+          <label for="modalUsername">Tài khoản</label>
+          <input type="text" id="modalUsername" placeholder="Tên đăng nhập" required />
+        </div>
+        <div class="field">
+          <label for="modalRole">Vai trò</label>
+          <select id="modalRole">
+            <option value="operator">Operator (Người vận hành)</option>
+            <option value="admin">Admin (Quản trị viên)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="modalPassword" id="modalPasswordLabel">Mật khẩu (tối thiểu 6 ký tự)</label>
+          <input type="password" id="modalPassword" placeholder="Nhập mật khẩu" />
+        </div>
+        <div id="msgUserModal" class="msg"></div>
+        <div class="modal-actions">
+          <button type="button" id="btnCancelUserModal" class="btn btn-outline">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Confirm -->
+  <div id="confirmModal" class="modal-backdrop hidden">
+    <div class="modal sm">
+      <div class="modal-header">
+        <h3 id="confirmTitle">Xác nhận</h3>
+      </div>
+      <p id="confirmMessage" class="confirm-text"></p>
+      <div class="modal-actions">
+        <button type="button" id="btnConfirmCancel" class="btn btn-outline">Hủy</button>
+        <button type="button" id="btnConfirmOk" class="btn btn-danger">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
